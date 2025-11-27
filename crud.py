@@ -41,3 +41,10 @@ def update_team(db: Session, team_id: str, team_update: dict) -> models.Team | N
     db.commit()
     db.refresh(obj)
     return obj
+
+def create_player(db: Session, player: schemas.PlayerCreate) -> models.Player:
+    db_player = models.Player(**player.dict())
+    db.add(db_player)
+    db.commit()
+    db.refresh(db_player)
+    return db_player

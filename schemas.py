@@ -30,8 +30,7 @@ class PlayerBase(BaseModel):
     weight: float | None = None
     height: float | None = None
     picture_url: str | None = None
-    team_id: int
-
+    team_id: str 
 class PlayerCreate(PlayerBase):
     pass
 

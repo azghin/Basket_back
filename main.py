@@ -9,7 +9,9 @@ from database import engine
 models.Base.metadata.create_all(bind=engine)
 
 from routers.teams import router as teams_router
+from routers.players import router as players_router
 
 app = FastAPI(title="Sports Management API")
 
 app.include_router(teams_router)
+app.include_router(players_router)
