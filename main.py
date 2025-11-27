@@ -1,27 +1,15 @@
-from fastapi import FastAPI, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import FastAPI
 from typing import List
 
 import models
 import schemas
-from database import engine, get_db
+from database import engine
 
+# keep create_all or migrate with Alembic in future
 models.Base.metadata.create_all(bind=engine)
+
+from routers.teams import router as teams_router
 
 app = FastAPI(title="Sports Management API")
 
-# TEAMS ENDPOINTS
-@app.post("/teams/", response_model=schemas.Team)
-def create_team(team: schemas.TeamCreate, db: Session = Depends(get_db)):
-    db_team = models.Team(**team.dict())
-    db.add(db_team)
-    db.commit()
-    db.refresh(db_team)
-    return db_team
-
-# @app.post("/teams/" response_model=schemas.Teams)
-
-@app.get("/teams/", response_model=List[schemas.Team])
-def read_teams(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    teams = db.query(models.Team).offset(skip).limit(limit).all()
-    return teams
+app.include_router(teams_router)
