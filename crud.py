@@ -42,9 +42,46 @@ def update_team(db: Session, team_id: str, team_update: dict) -> models.Team | N
     db.refresh(obj)
     return obj
 
+# Player CRUD operations
 def create_player(db: Session, player: schemas.PlayerCreate) -> models.Player:
     db_player = models.Player(**player.dict())
     db.add(db_player)
     db.commit()
     db.refresh(db_player)
     return db_player
+
+def create_players(db: Session, players: list[schemas.PlayerCreate]) -> list[models.Player]:
+    db_players = [models.Player(**player.dict()) for player in players]
+    db.add_all(db_players)
+    db.commit()
+    for player in db_players:
+        db.refresh(player)
+    return db_players
+
+def get_player(db: Session, player_id: str) -> models.Player | None:
+    return db.query(models.Player).filter(models.Player.id == player_id).first()
+
+def get_players(db: Session, skip: int = 0, limit: int = 100) -> list[models.Player]:
+    return db.query(models.Player).offset(skip).limit(limit).all()
+
+def get_players_by_team(db: Session, team_id: str, skip: int = 0, limit: int = 100) -> list[models.Player]:
+    return db.query(models.Player).filter(models.Player.team_id == team_id).offset(skip).limit(limit).all()
+
+def delete_player(db: Session, player_id: str) -> bool:
+    obj = get_player(db, player_id)
+    if not obj:
+        return False
+    db.delete(obj)
+    db.commit()
+    return True
+
+def update_player(db: Session, player_id: str, player_update: dict) -> models.Player | None:
+    obj = get_player(db, player_id)
+    if not obj:
+        return None
+    for k, v in player_update.items():
+        setattr(obj, k, v)
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
