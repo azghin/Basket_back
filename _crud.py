@@ -20,6 +20,9 @@ def create_teams(db: Session, teams: list[schemas.TeamCreate]) -> list[models.Te
 def get_team(db: Session, team_id: str) -> models.Team | None:
     return db.query(models.Team).filter(models.Team.id == team_id).first()
 
+def get_team_by_name(db: Session, name: str) -> models.Team | None:
+    return db.query(models.Team).filter(models.Team.name == name).first()
+
 def get_teams(db: Session, skip: int = 0, limit: int = 100) -> list[models.Team]:
     return db.query(models.Team).offset(skip).limit(limit).all()
 
@@ -60,6 +63,9 @@ def create_players(db: Session, players: list[schemas.PlayerCreate]) -> list[mod
 
 def get_player(db: Session, player_id: str) -> models.Player | None:
     return db.query(models.Player).filter(models.Player.id == player_id).first()
+
+def get_player_by_name(db: Session, name: str, last_name: str) -> models.Player | None:
+    return db.query(models.Player).filter(models.Player.name == name, models.Player.last_name == last_name).first()
 
 def get_players(db: Session, skip: int = 0, limit: int = 100) -> list[models.Player]:
     return db.query(models.Player).offset(skip).limit(limit).all()
