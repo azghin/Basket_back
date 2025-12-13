@@ -18,14 +18,18 @@ class PlayerBase(BaseModel):
 class PlayerCreate(PlayerBase):
     pass
 
-class PlayerResponse(BaseModel):
+
+class PlayerTeam(BaseModel):
     first_name: str
     last_name: str
     number: int | None = None
     position: str | None = None
     picture_url: str | None = None
-    # team_id: int
+
+
+class PlayerResponse(PlayerTeam):
     team_name: str | None = None
+
 
 class PlayerDetail(PlayerBase):
     id: int

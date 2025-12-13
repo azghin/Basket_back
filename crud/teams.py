@@ -4,6 +4,21 @@ from sqlalchemy import select
 import models
 from schemas import teams as schemas
 
+def get_teams(db: Session, skip: int = 0, limit: int = 100) -> list[models.Team]:
+    return db.query(models.Team).offset(skip).limit(limit).all()
+
+def get_team(db: Session, team_id: int) -> models.Team | None:
+    """
+    Return the Team instance with its players loaded (roster).
+    """
+    team = db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.id == team_id).first()
+    return team
+
+def get_team_by_name(db: Session, name: str) -> models.Team | None:
+    return db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.name == name).first()
+
+   
+
 def create_team(db: Session, team: schemas.TeamCreate) -> models.Team:
     if isinstance(team, dict):
         team = schemas.TeamCreate(**team)
@@ -21,26 +36,6 @@ def create_teams(db: Session, teams: list[schemas.TeamCreate]) -> list[models.Te
         db.refresh(team)
     return db_teams
 
-def get_team(db: Session, team_id: int) -> models.Team | None:
-    """
-    Return the Team instance with its players loaded (roster).
-    """
-    team = db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.id == team_id).first()
-    return team
-
-def get_team_by_name(db: Session, name: str) -> models.Team | None:
-    return db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.name == name).first()
-
-def get_teams(db: Session, skip: int = 0, limit: int = 100) -> list[models.Team]:
-    return db.query(models.Team).offset(skip).limit(limit).all()
-
-def delete_team(db: Session, team_id: int) -> bool:
-    obj = get_team(db, team_id)
-    if not obj:
-        return False
-    db.delete(obj)
-    db.commit()
-    return True
 
 def update_team(db: Session, team_id: int, team_update: dict) -> models.Team | None:
     obj = get_team(db, team_id)
@@ -52,6 +47,15 @@ def update_team(db: Session, team_id: int, team_update: dict) -> models.Team | N
     db.commit()
     db.refresh(obj)
     return obj
+
+
+def delete_team(db: Session, team_id: int) -> bool:
+    obj = get_team(db, team_id)
+    if not obj:
+        return False
+    db.delete(obj)
+    db.commit()
+    return True
 
 
 def team_exists(db: Session, team_id: int) -> bool:

@@ -1,5 +1,6 @@
 import json
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import flag_modified
 import models
 from schemas import games as schemas
 
@@ -44,21 +45,16 @@ def update_game_score(db: Session, game_id: int, team_id: int, points: int, quar
     db_game = get_game(db, game_id)
     if not db_game:
         return None
-    if team_id == 1:
+    if team_id == db_game.home_team_id:
         db_game.home_team_score += points
-        update_game_quarter_score(db_game, quarter, points)
+        db_game.quarter_scores[f'quarter_{quarter}']['team_home'] += points
+        # print(db_game.quarter_scores)
     else:
         db_game.away_team_score += points
-        update_game_quarter_score(db_game, quarter, points)
+        db_game.quarter_scores[f'quarter_{quarter}']['team_away'] += points
+    # Ensure SQLAlchemy sees nested mutation
+    flag_modified(db_game, "quarter_scores")
+    print(db_game.quarter_scores)
     db.commit()
     db.refresh(db_game)
     return db_game
-
-def update_game_quarter_score(game : models.Game , quarter: int, points: int) -> models.Game:
-    if quarter in game.quarter_scores:
-        print('test')
-        game.quarter_scores[quarter] += points
-    else:
-        print('test2')
-        game.quarter_scores[quarter] = points
-    return game

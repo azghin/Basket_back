@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel , validator
 from typing import Optional, List
 from datetime import datetime
 import schemas.players as pl
@@ -16,13 +16,12 @@ class TeamResponse(BaseModel):
     name: str
     shortcut: str | None = None
     logo_url: str | None = None
-    # def getName(self):
-    #     return self.name    
-    # players: List[pl.PlayerBase] = []
 
 class TeamDetail(TeamBase):
     id: int
-    players: List[pl.Player] = []
+    players: List[pl.PlayerResponse] = []
+
+
 
     class Config:
         from_attributes = True

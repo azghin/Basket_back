@@ -11,6 +11,21 @@ from database import get_db
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
+@router.get("/", response_model=List[schemas.TeamResponse])
+def get_teams(skip: int = 0, limit: int = 10, db: Session = Depends(get_db)):
+    # Enforce maximum limit of 10 and minimum of 1
+    limit = max(1, min(limit, 10))
+    return crud.get_teams(db, skip, limit)
+
+
+@router.get("/{team_id}", response_model=schemas.TeamDetail)
+def get_team(team_id: int, db: Session = Depends(get_db)):
+    db_team = crud.get_team(db, team_id)
+    if not db_team:
+        raise HTTPException(status_code=404, detail="Team not found")
+    return db_team
+
+
 @router.post("/", response_model=schemas.Team, status_code=status.HTTP_201_CREATED)
 def create_team(team: schemas.TeamCreate, db: Session = Depends(get_db)):
     # optionally check uniqueness by name here
@@ -22,10 +37,6 @@ def create_team(team: schemas.TeamCreate, db: Session = Depends(get_db)):
         )
     return crud.create_team(db, team)
 
-
-@router.get("/", response_model=List[schemas.TeamResponse])
-def read_teams(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    return crud.get_teams(db, skip, limit)
 
 @router.post("/bulk", response_model=List[schemas.Team], status_code=status.HTTP_201_CREATED)
 async def create_teams(request: Request, 
@@ -83,12 +94,6 @@ async def create_teams(request: Request,
         created_teams.append(created_team)
     return created_teams
 
-@router.get("/{team_id}", response_model=schemas.TeamResponse)
-def read_team(team_id: int, db: Session = Depends(get_db)):
-    db_team = crud.get_team(db, team_id)
-    if not db_team:
-        raise HTTPException(status_code=404, detail="Team not found")
-    return db_team
 
 @router.delete("/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_team(team_id: int, db: Session = Depends(get_db)):

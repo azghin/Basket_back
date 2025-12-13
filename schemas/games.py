@@ -41,11 +41,11 @@ class GameResponse(BaseModel):
         return getattr(value, "name", value)
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class Game(GameResponse):
     class Config:
-        orm_mode = True
+        from_attributes = True
         
 class GameList(BaseModel):
     games: List[GameResponse]
