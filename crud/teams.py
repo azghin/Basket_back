@@ -11,24 +11,27 @@ def get_team(db: Session, team_id: int) -> models.Team | None:
     """
     Return the Team instance with its players loaded (roster).
     """
-    team = db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.id == team_id).first()
-    return team
+    return db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.id == team_id).first()
 
 def get_team_by_name(db: Session, name: str) -> models.Team | None:
     return db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.name == name).first()
 
+def get_team_by_shortcut(db: Session, shortcut: str | None) -> models.Team | None:
+    if shortcut is None:
+        return None
+    return db.query(models.Team).options(selectinload(models.Team.players)).filter(models.Team.shortcut == shortcut).first()
    
 
-def create_team(db: Session, team: schemas.TeamCreate) -> models.Team:
+def create_team(db: Session, team: schemas.TeamBase) -> models.Team:
     if isinstance(team, dict):
-        team = schemas.TeamCreate(**team)
-    db_team = models.Team(**team.dict())
+        team = schemas.TeamBase(**team)
+    db_team = models.Team(**team.model_dump())
     db.add(db_team)
     db.commit()
     db.refresh(db_team)
     return db_team
 
-def create_teams(db: Session, teams: list[schemas.TeamCreate]) -> list[models.Team]:
+def create_teams(db: Session, teams: list[schemas.TeamBase]) -> list[models.Team]:
     db_teams = [models.Team(**team.dict()) for team in teams]
     db.add_all(db_teams)
     db.commit()
@@ -37,12 +40,13 @@ def create_teams(db: Session, teams: list[schemas.TeamCreate]) -> list[models.Te
     return db_teams
 
 
-def update_team(db: Session, team_id: int, team_update: dict) -> models.Team | None:
+def update_team(db: Session, team_id:int, team_update: dict) -> models.Team | None:
     obj = get_team(db, team_id)
     if not obj:
         return None
     for k, v in team_update.items():
-        setattr(obj, k, v)
+        if v is not None:
+            setattr(obj, k, v)
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -60,3 +64,10 @@ def delete_team(db: Session, team_id: int) -> bool:
 
 def team_exists(db: Session, team_id: int) -> bool:
     return db.query(models.Team).filter(models.Team.id == team_id).first() is not None
+
+
+def team_exists_name_shortcut(db: Session, name: str, shortcut: str | None) -> bool:
+    query = db.query(models.Team).filter(models.Team.name == name)
+    if shortcut:
+        query = query.filter(models.Team.shortcut == shortcut)
+    return query.first() is not None

@@ -12,10 +12,10 @@ class Event(Base):
     game_id = Column(Integer,ForeignKey("games.id"),nullable=False)
     team_id = Column(Integer,ForeignKey("teams.id"),nullable=False)
     player_id = Column(Integer,ForeignKey('players.id'),nullable=True)
-    event_type = Column(Enum("Score","Assist",name="event_type"),nullable=False)
+    event_type = Column(String,default="Score",nullable=False)
     quarter = Column(Integer,nullable=False)
-    game_clock = Column(Time,nullable=False)
-    additional_info = Column(MutableDict.as_mutable(JSON),nullable=False)
+    game_clock = Column(Time,nullable=True)
+    additional_info = Column(MutableDict.as_mutable(JSON),nullable=True)
 
     game = relationship("Game",foreign_keys=[game_id])
     team =relationship('Team',foreign_keys=[team_id])

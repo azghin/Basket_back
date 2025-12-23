@@ -23,26 +23,29 @@ def get_game(db: Session, game_id: int) -> models.Game:
     return db_game
 
 
-def update_game(db: Session, game_id: int, game: schemas.GameCreate) -> models.Game:
-    db_game = db.query(models.Game).filter(models.Game.id == game_id).first()
-    if not db_game:
-        return None
-    db_game.update(game.dict())
+def update_game(db: Session, game_id: int, game: schemas.GameUpdate) -> models.Game | None:
+    
+    db_game = get_game(db, game_id)
+    for k , v in game.model_dump().items():
+        if v is not None:
+            setattr(db_game, k, v)
+    db.add(db_game)
     db.commit()
     db.refresh(db_game)
     return db_game
 
-def delete_game(db: Session, game_id: int) -> models.Game:
+def delete_game(db: Session, game_id: int) -> bool:
     db_game = db.query(models.Game).filter(models.Game.id == game_id).first()
     if not db_game:
-        return None
+        return False
     db.delete(db_game)
     db.commit()
-    return db_game
+    return True
 
 
-def update_game_score(db: Session, game_id: int, team_id: int, points: int, quarter: int) -> models.Game:
-    db_game = get_game(db, game_id)
+def update_game_score(db: Session, game_id: int, team_id: int, points: int, quarter: int = 1) -> models.Game | None:
+    db_game = get_game(db, game_id) 
+    # db_game = schemas.GameResponse(**db_game.model_dump())
     if not db_game:
         return None
     if team_id == db_game.home_team_id:

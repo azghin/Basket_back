@@ -16,7 +16,7 @@ def get_venue_by_name(db: Session, name: str) -> models.Venue | None:
 def create_venue(db: Session, venue: schemas.VenueCreate) -> models.Venue:
     if isinstance(venue, dict):
         venue = schemas.VenueCreate(**venue)
-    db_venue = models.Venue(**venue.dict())
+    db_venue = models.Venue(**venue.model_dump())
     db.add(db_venue)
     db.commit()
     db.refresh(db_venue)

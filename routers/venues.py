@@ -39,18 +39,18 @@ def update_venue(venue_id: int, venue_update: schemas.VenueCreate, db: Session =
     if not existing_venue:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Venue not found")
     venue_with_same_name = crud.get_venue_by_name(db, venue_update.name)
-    # if venue_with_same_name and venue_with_same_name.id != venue_id:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_400_BAD_REQUEST,
-    #         detail="Another venue with this name already exists",
-    #     )
-    updated_venue = crud.update_venue(db, venue_id=venue_id , venue_update=venue_update.dict())
+    if venue_with_same_name :
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Another venue with this name already exists",
+        )
+    updated_venue = crud.update_venue(db, venue_id=venue_id , venue_update=venue_update.model_dump())
     return updated_venue
 
 @router.delete("/{venue_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_venue(venue_id: int, db: Session = Depends(get_db)):
-    # existing_venue = crud.get_venue(db, venue_id=venue_id)
-    # if not existing_venue:
-    #     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Venue not found")
+    existing_venue = crud.get_venue(db, venue_id=venue_id)
+    if not existing_venue:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Venue not found")
     crud.delete_venue(db, venue_id=venue_id)
     return
