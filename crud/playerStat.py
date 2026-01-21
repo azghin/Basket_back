@@ -85,8 +85,8 @@ def create_player_stat(db: Session, player_id: int, game_id: int, team_id: int |
         game_id=game_id
     )
     db.add(db_player_stat)
-    db.commit()
-    db.refresh(db_player_stat)
+    # Use flush instead of commit - let caller manage transaction
+    db.flush()
     return db_player_stat
 
 
@@ -150,8 +150,8 @@ def increment_stat(db: Session, player_id: int, game_id: int, stat_name: StatFie
         db_player_stat.rebounds = off_reb + def_reb
     
     db.add(db_player_stat)
-    db.commit()
-    db.refresh(db_player_stat)
+    # Use flush instead of commit - let caller manage transaction
+    db.flush()
     return db_player_stat
 
 
@@ -176,8 +176,8 @@ def decrement_stat(db: Session, player_id: int, game_id: int, stat_name: StatFie
         db_player_stat.rebounds = off_reb + def_reb
     
     db.add(db_player_stat)
-    db.commit()
-    db.refresh(db_player_stat)
+    # Use flush instead of commit - let caller manage transaction
+    db.flush()
     return db_player_stat
 
 

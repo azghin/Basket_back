@@ -17,7 +17,7 @@ class ScoreEventHandler:
     """Handle scoring events - update game score and player stats."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if not event.additional_info:
+        if event.additional_info is None:
             return
             
         points = event.additional_info.get("points", 0)
@@ -34,7 +34,7 @@ class ScoreEventHandler:
         )
         
         # Update player stats if player_id exists
-        if event.player_id:
+        if event.player_id is not None:
             increment_stat(
                 db,
                 player_id=event.player_id,  # type: ignore
@@ -43,35 +43,35 @@ class ScoreEventHandler:
                 value=points,
                 team_id=event.team_id  # type: ignore
             )
-            # Track field goals
+            # Track field goals - increment attempted BEFORE made to satisfy constraint
             if points == 2:
-                increment_stat(db, event.player_id, event.game_id, "field_goals_made", 1, event.team_id)  # type: ignore
                 increment_stat(db, event.player_id, event.game_id, "field_goals_attempted", 1, event.team_id)  # type: ignore
+                increment_stat(db, event.player_id, event.game_id, "field_goals_made", 1, event.team_id)  # type: ignore
             elif points == 3:
-                increment_stat(db, event.player_id, event.game_id, "field_goals_made", 1, event.team_id)  # type: ignore
                 increment_stat(db, event.player_id, event.game_id, "field_goals_attempted", 1, event.team_id)  # type: ignore
-                increment_stat(db, event.player_id, event.game_id, "three_point_made", 1, event.team_id)  # type: ignore
+                increment_stat(db, event.player_id, event.game_id, "field_goals_made", 1, event.team_id)  # type: ignore
                 increment_stat(db, event.player_id, event.game_id, "three_point_attempted", 1, event.team_id)  # type: ignore
+                increment_stat(db, event.player_id, event.game_id, "three_point_made", 1, event.team_id)  # type: ignore
             elif points == 1:
-                increment_stat(db, event.player_id, event.game_id, "free_throws_made", 1, event.team_id)  # type: ignore
                 increment_stat(db, event.player_id, event.game_id, "free_throws_attempted", 1, event.team_id)  # type: ignore
+                increment_stat(db, event.player_id, event.game_id, "free_throws_made", 1, event.team_id)  # type: ignore
 
 
 class MissedShotHandler:
     """Handle missed shot events - update shot attempts."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if not event.player_id:
+        if event.player_id is None:
             return
         
         event_type = str(event.event_type.value) if hasattr(event.event_type, 'value') else str(event.event_type)
         
-        if event_type == "2PT_MISSED":
+        if event_type == "FIELD_GOAL_2PT_MISS":
             increment_stat(db, event.player_id, event.game_id, "field_goals_attempted", 1, event.team_id)  # type: ignore
-        elif event_type == "3PT_MISSED":
+        elif event_type == "FIELD_GOAL_3PT_MISS":
             increment_stat(db, event.player_id, event.game_id, "field_goals_attempted", 1, event.team_id)  # type: ignore
             increment_stat(db, event.player_id, event.game_id, "three_point_attempted", 1, event.team_id)  # type: ignore
-        elif event_type == "FREE_THROW_MISSED":
+        elif event_type == "FREE_THROW_MISS":
             increment_stat(db, event.player_id, event.game_id, "free_throws_attempted", 1, event.team_id)  # type: ignore
 
 
@@ -79,7 +79,7 @@ class AssistEventHandler:
     """Handle assist events."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if event.player_id:
+        if event.player_id is not None:
             increment_stat(
                 db,
                 player_id=event.player_id,  # type: ignore
@@ -94,7 +94,7 @@ class ReboundEventHandler:
     """Handle rebound events."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if not event.player_id:
+        if event.player_id is None:
             return
         
         event_type = str(event.event_type.value) if hasattr(event.event_type, 'value') else str(event.event_type)
@@ -109,7 +109,7 @@ class StealEventHandler:
     """Handle steal events."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if event.player_id:
+        if event.player_id is not None:
             increment_stat(
                 db,
                 player_id=event.player_id,  # type: ignore
@@ -124,7 +124,7 @@ class BlockEventHandler:
     """Handle block events."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if event.player_id:
+        if event.player_id is not None:
             increment_stat(
                 db,
                 player_id=event.player_id,  # type: ignore
@@ -139,7 +139,7 @@ class TurnoverEventHandler:
     """Handle turnover events."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if event.player_id:
+        if event.player_id is not None:
             increment_stat(
                 db,
                 player_id=event.player_id,  # type: ignore
@@ -154,7 +154,7 @@ class FoulEventHandler:
     """Handle foul events."""
     
     def handle(self, db: Session, event: models.Event) -> None:
-        if event.player_id:
+        if event.player_id is not None:
             increment_stat(
                 db,
                 player_id=event.player_id,  # type: ignore
@@ -168,14 +168,14 @@ class FoulEventHandler:
 # Event handler registry - maps event type values to handlers
 EVENT_HANDLERS: Dict[str, EventHandler] = {
     # Scoring events
-    "2PT_MADE": ScoreEventHandler(),
-    "3PT_MADE": ScoreEventHandler(),
-    "FREE_THROW_MADE": ScoreEventHandler(),
+    "FIELD_GOAL_2PT": ScoreEventHandler(),
+    "FIELD_GOAL_3PT": ScoreEventHandler(),
+    "FREE_THROW": ScoreEventHandler(),
     
     # Missed shots
-    "2PT_MISSED": MissedShotHandler(),
-    "3PT_MISSED": MissedShotHandler(),
-    "FREE_THROW_MISSED": MissedShotHandler(),
+    "FIELD_GOAL_2PT_MISS": MissedShotHandler(),
+    "FIELD_GOAL_3PT_MISS": MissedShotHandler(),
+    "FREE_THROW_MISS": MissedShotHandler(),
     
     # Other events
     "ASSIST": AssistEventHandler(),

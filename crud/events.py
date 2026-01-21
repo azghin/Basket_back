@@ -1,7 +1,4 @@
-import json
 from sqlalchemy.orm import Session, selectinload
-from sqlalchemy.orm.attributes import flag_modified
-from sqlalchemy import or_
 import logging
 import models
 from schemas import events as schemas
@@ -27,13 +24,14 @@ def _revert_player_stats(db: Session, event: models.Event) -> None:
     
     try:
         # Handle scoring events
-        if event_type in ("2PT_MADE", "3PT_MADE", "FREE_THROW_MADE"):
+        if event_type in ("FIELD_GOAL_2PT", "FIELD_GOAL_3PT", "FREE_THROW"):
             additional_info = event.additional_info
             if additional_info is not None:
                 points = int(additional_info.get('points', 0))
                 if points > 0:
                     decrement_stat(db, player_id, game_id, "points", points)
                     
+                    # Decrement made BEFORE attempted to satisfy constraint (made <= attempted)
                     if points == 2:
                         decrement_stat(db, player_id, game_id, "field_goals_made", 1)
                         decrement_stat(db, player_id, game_id, "field_goals_attempted", 1)
@@ -47,12 +45,12 @@ def _revert_player_stats(db: Session, event: models.Event) -> None:
                         decrement_stat(db, player_id, game_id, "free_throws_attempted", 1)
         
         # Handle missed shots
-        elif event_type == "2PT_MISSED":
+        elif event_type == "FIELD_GOAL_2PT_MISS":
             decrement_stat(db, player_id, game_id, "field_goals_attempted", 1)
-        elif event_type == "3PT_MISSED":
+        elif event_type == "FIELD_GOAL_3PT_MISS":
             decrement_stat(db, player_id, game_id, "field_goals_attempted", 1)
             decrement_stat(db, player_id, game_id, "three_point_attempted", 1)
-        elif event_type == "FREE_THROW_MISSED":
+        elif event_type == "FREE_THROW_MISS":
             decrement_stat(db, player_id, game_id, "free_throws_attempted", 1)
         
         # Handle rebounds
@@ -101,20 +99,20 @@ def create_event(db: Session, event: schemas.EventBase) -> models.Event:
         if not isinstance(points, int):
             raise ValueError("'points' must be an integer for score events")
 
-    # Use a transaction so that handling and persistence are atomic
-    with db.begin():
+    try:
         db_event = models.Event(**event.model_dump())
         db.add(db_event)
         # flush so handler can see the event id and relationships
         db.flush()
         # Run the event handler which may modify other models (scores, stats)
-        try:
-            handle_event(db, db_event)
-        except Exception as e:
-            logger.exception("Event handler failed; rolling back. Event: %s", db_event)
-            raise
+        handle_event(db, db_event)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.exception("Event handler failed; rolling back. Event: %s", event)
+        raise
 
-    # refresh outside the transaction to get latest state
+    # refresh to get latest state
     db.refresh(db_event)
     return db_event
 
@@ -128,8 +126,7 @@ def delete_event(db: Session, event_id: int) -> models.Event | None:
     if not db_event:
         return None
 
-    # Perform adjustments and deletion inside a transaction
-    with db.begin():
+    try:
         # Revert player stats first (for all stat-affecting events)
         _revert_player_stats(db, db_event)
         
@@ -151,6 +148,10 @@ def delete_event(db: Session, event_id: int) -> models.Event | None:
         
         # Delete the event
         db.delete(db_event)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     return db_event
 
@@ -218,7 +219,7 @@ def bulk_create_events(db: Session, events: list[schemas.EventBase]) -> list[mod
             if not isinstance(ev.additional_info.get('points'), int):
                 raise ValueError("'points' must be an integer for score events")
 
-    with db.begin():
+    try:
         for ev in events:
             if isinstance(ev, dict):
                 ev = schemas.EventBase(**ev)
@@ -227,6 +228,10 @@ def bulk_create_events(db: Session, events: list[schemas.EventBase]) -> list[mod
             db.flush()
             handle_event(db, db_event)
             db_events.append(db_event)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     # refresh all
     for e in db_events:
         db.refresh(e)

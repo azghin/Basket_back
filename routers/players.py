@@ -55,7 +55,7 @@ def search_players(
 def get_players_by_team(
     team_id: int,
     skip: int = 0,
-    limit: int = 50,
+    limit: int = 20,
     db: Session = Depends(get_db)
 ):
     """Get all players belonging to a specific team."""

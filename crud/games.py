@@ -60,6 +60,24 @@ def update_game_score(db: Session, game_id: int, team_id: int, points: int, quar
     if db_game.away_team_score is None:
         db_game.away_team_score = 0
     
+    # Initialize quarter_scores if None
+    if db_game.quarter_scores is None:
+        db_game.quarter_scores = {
+            'quarter_1': {'team_home': 0, 'team_away': 0},
+            'quarter_2': {'team_home': 0, 'team_away': 0},
+            'quarter_3': {'team_home': 0, 'team_away': 0},
+            'quarter_4': {'team_home': 0, 'team_away': 0},
+            'quarter_5': {'team_home': 0, 'team_away': 0},  # OT1
+            'quarter_6': {'team_home': 0, 'team_away': 0},  # OT2
+            'quarter_7': {'team_home': 0, 'team_away': 0},  # OT3
+            'quarter_8': {'team_home': 0, 'team_away': 0},  # OT4
+        }
+    
+    # Ensure the specific quarter exists
+    quarter_key = f'quarter_{quarter}'
+    if quarter_key not in db_game.quarter_scores:
+        db_game.quarter_scores[quarter_key] = {'team_home': 0, 'team_away': 0}
+
     if team_id == db_game.home_team_id:
         db_game.home_team_score += points
         db_game.quarter_scores[f'quarter_{quarter}']['team_home'] += points
@@ -69,8 +87,8 @@ def update_game_score(db: Session, game_id: int, team_id: int, points: int, quar
     
     # Ensure SQLAlchemy sees nested mutation
     flag_modified(db_game, "quarter_scores")
-    db.commit()
-    db.refresh(db_game)
+    # Use flush instead of commit - let caller manage transaction
+    db.flush()
     return db_game
 
 

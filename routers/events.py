@@ -14,11 +14,11 @@ import models
 router = APIRouter(prefix="/events", tags=["events"])
 
 
-@router.get("/count", response_model=dict)
-def get_events_count(db: Session = Depends(get_db)):
-    """Get the total number of events in the database."""
-    count = db.query(models.Event).count()
-    return {"count": count}
+# @router.get("/count", response_model=dict)
+# def get_events_count(db: Session = Depends(get_db)):
+#     """Get the total number of events in the database."""
+#     count = db.query(models.Event).count()
+#     return {"count": count}
 
 
 @router.get("/game/{game_id}", response_model=List[schemas.EventResponse])
@@ -37,78 +37,78 @@ def get_events_by_game(
     return crud.get_events_by_game(db, game_id, skip, limit)
 
 
-@router.get("/player/{player_id}", response_model=List[schemas.EventResponse])
-def get_events_by_player(
-    player_id: int,
-    skip: int = 0,
-    limit: int = 50,
-    db: Session = Depends(get_db)
-):
-    """Get all events for a specific player across all games."""
-    # Verify player exists
-    player = player_crud.get_player(db, player_id)
-    if not player:
-        raise HTTPException(status_code=404, detail="Player not found")
-    limit = max(1, min(limit, 100))
-    return crud.get_events_by_player(db, player_id, skip, limit)
+# @router.get("/player/{player_id}", response_model=List[schemas.EventResponse])
+# def get_events_by_player(
+#     player_id: int,
+#     skip: int = 0,
+#     limit: int = 50,
+#     db: Session = Depends(get_db)
+# ):
+#     """Get all events for a specific player across all games."""
+#     # Verify player exists
+#     player = player_crud.get_player(db, player_id)
+#     if not player:
+#         raise HTTPException(status_code=404, detail="Player not found")
+#     limit = max(1, min(limit, 100))
+#     return crud.get_events_by_player(db, player_id, skip, limit)
 
 
-@router.get("/team/{team_id}", response_model=List[schemas.EventResponse])
-def get_events_by_team(
-    team_id: int,
-    skip: int = 0,
-    limit: int = 50,
-    db: Session = Depends(get_db)
-):
-    """Get all events for a specific team across all games."""
-    # Verify team exists
-    team = team_crud.get_team(db, team_id)
-    if not team:
-        raise HTTPException(status_code=404, detail="Team not found")
-    limit = max(1, min(limit, 100))
-    return crud.get_events_by_team(db, team_id, skip, limit)
+# @router.get("/team/{team_id}", response_model=List[schemas.EventResponse])
+# def get_events_by_team(
+#     team_id: int,
+#     skip: int = 0,
+#     limit: int = 50,
+#     db: Session = Depends(get_db)
+# ):
+#     """Get all events for a specific team across all games."""
+#     # Verify team exists
+#     team = team_crud.get_team(db, team_id)
+#     if not team:
+#         raise HTTPException(status_code=404, detail="Team not found")
+#     limit = max(1, min(limit, 100))
+#     return crud.get_events_by_team(db, team_id, skip, limit)
 
 
-@router.get("/type/{event_type}", response_model=List[schemas.EventResponse])
-def get_events_by_type(
-    event_type: schemas.EventType,
-    skip: int = 0,
-    limit: int = 50,
-    db: Session = Depends(get_db)
-):
-    """Get all events of a specific type."""
-    limit = max(1, min(limit, 100))
-    return crud.get_events_by_type(db, event_type, skip, limit)
+# @router.get("/type/{event_type}", response_model=List[schemas.EventResponse])
+# def get_events_by_type(
+#     event_type: schemas.EventType,
+#     skip: int = 0,
+#     limit: int = 50,
+#     db: Session = Depends(get_db)
+# ):
+#     """Get all events of a specific type."""
+#     limit = max(1, min(limit, 100))
+#     return crud.get_events_by_type(db, event_type, skip, limit)
 
 
-@router.get("/date-range", response_model=List[schemas.EventResponse])
-def get_events_by_date_range(
-    start_date: datetime = Query(..., description="Start date (ISO format)"),
-    end_date: datetime = Query(..., description="End date (ISO format)"),
-    skip: int = 0,
-    limit: int = 100,
-    db: Session = Depends(get_db)
-):
-    """Get all events within a date range (based on game date)."""
-    if start_date > end_date:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="start_date must be before end_date"
-        )
-    limit = max(1, min(limit, 200))
-    return crud.get_events_by_date_range(db, start_date, end_date, skip, limit)
+# @router.get("/date-range", response_model=List[schemas.EventResponse])
+# def get_events_by_date_range(
+#     start_date: datetime = Query(..., description="Start date (ISO format)"),
+#     end_date: datetime = Query(..., description="End date (ISO format)"),
+#     skip: int = 0,
+#     limit: int = 100,
+#     db: Session = Depends(get_db)
+# ):
+#     """Get all events within a date range (based on game date)."""
+#     if start_date > end_date:
+#         raise HTTPException(
+#             status_code=status.HTTP_400_BAD_REQUEST,
+#             detail="start_date must be before end_date"
+#         )
+#     limit = max(1, min(limit, 200))
+#     return crud.get_events_by_date_range(db, start_date, end_date, skip, limit)
 
 
-@router.get("/", response_model=List[schemas.EventResponse])
-def get_events(
-    skip: int = 0,
-    limit: int = 50,
-    db: Session = Depends(get_db)
-):
-    """Get all events with pagination."""
-    # Note: For large datasets, prefer filtering by game/player/team
-    limit = max(1, min(limit, 100))
-    return crud.get_events(db)[skip:skip+limit]
+# @router.get("/", response_model=List[schemas.EventResponse])
+# def get_events(
+#     skip: int = 0,
+#     limit: int = 50,
+#     db: Session = Depends(get_db)
+# ):
+#     """Get all events with pagination."""
+#     # Note: For large datasets, prefer filtering by game/player/team
+#     limit = max(1, min(limit, 100))
+#     return crud.get_events(db)[skip:skip+limit]
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)
