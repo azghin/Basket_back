@@ -80,8 +80,8 @@ async def create_teams_json(teams: List[dict] , db: Session = Depends(get_db)):
         if existing_team:
             existing_teams.append(team)
         else:
-            payload_teams.append(schemas.TeamBase(**cleaned_team))
-            crud.create_team(db, schemas.TeamBase(**cleaned_team))
+            payload_teams.append(schemas.TeamBase(**cleaned_team)) # type: ignore
+            crud.create_team(db, schemas.TeamBase(**cleaned_team)) # type: ignore
     return dict(teams=payload_teams, existing_teams=existing_teams)
 
 @router.post("/bulk/csv", response_model=schemas.TeamBulkCreate, status_code=status.HTTP_201_CREATED)
@@ -100,12 +100,12 @@ async def create_teams_csv(file: UploadFile , db: Session = Depends(get_db)):
     
     for team in teams:
         cleaned_team = clean_team_data(team)
-        existing_team = crud.get_team_by_name(db, cleaned_team.get('name', ''))
+        existing_team = crud.get_team_by_name(db, cleaned_team.get('name', '')) # type: ignore
         if existing_team:
             existing_teams.append(team)
         else:
-            payload_teams.append(schemas.TeamBase(**cleaned_team))
-            crud.create_team(db, schemas.TeamBase(**cleaned_team))
+            payload_teams.append(schemas.TeamBase(**cleaned_team)) # type: ignore
+            crud.create_team(db, schemas.TeamBase(**cleaned_team))  # type: ignore
     
     return dict(teams=payload_teams, existing_teams=existing_teams)
 

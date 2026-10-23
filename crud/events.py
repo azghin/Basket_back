@@ -87,17 +87,13 @@ def create_event(db: Session, event: schemas.EventBase) -> models.Event:
     """Create an event atomically and run its handler inside the same transaction.
 
     Validates scoring events before persisting to avoid corrupting game state.
+    Shot events (made and missed) require x, y coordinates in additional_info.
+    Scoring events (made shots) also require points.
+    
+    Note: Validation is now handled by the Pydantic schema validator.
     """
     if isinstance(event, dict):
         event = schemas.EventBase(**event)
-
-    # Validate score event payload
-    if event.event_type in (schemas.EventType.FIELD_GOAL_2PT, schemas.EventType.FIELD_GOAL_3PT, schemas.EventType.FREE_THROW):
-        if not event.additional_info or 'points' not in event.additional_info:
-            raise ValueError("Score events require 'additional_info.points'")
-        points = event.additional_info.get('points')
-        if not isinstance(points, int):
-            raise ValueError("'points' must be an integer for score events")
 
     try:
         db_event = models.Event(**event.model_dump())
@@ -207,22 +203,19 @@ def bulk_create_events(db: Session, events: list[schemas.EventBase]) -> list[mod
     """Create many events atomically and run handlers for each inside the same transaction.
 
     Returns the list of created events.
+    Note: Validation is now handled by the Pydantic schema validator.
     """
     db_events: list[models.Event] = []
-    # Validate score events before starting transaction
+    
+    # Convert dicts to EventBase (this triggers validation)
+    validated_events: list[schemas.EventBase] = []
     for ev in events:
         if isinstance(ev, dict):
             ev = schemas.EventBase(**ev)
-        if ev.event_type in (schemas.EventType.FIELD_GOAL_2PT, schemas.EventType.FIELD_GOAL_3PT, schemas.EventType.FREE_THROW):
-            if not ev.additional_info or 'points' not in ev.additional_info:
-                raise ValueError("Score events require 'additional_info.points'")
-            if not isinstance(ev.additional_info.get('points'), int):
-                raise ValueError("'points' must be an integer for score events")
+        validated_events.append(ev)
 
     try:
-        for ev in events:
-            if isinstance(ev, dict):
-                ev = schemas.EventBase(**ev)
+        for ev in validated_events:
             db_event = models.Event(**ev.model_dump())
             db.add(db_event)
             db.flush()
@@ -236,3 +229,31 @@ def bulk_create_events(db: Session, events: list[schemas.EventBase]) -> list[mod
     for e in db_events:
         db.refresh(e)
     return db_events
+
+
+def get_shot_events_by_game(db: Session, game_id: int) -> list[models.Event]:
+    """Get all shot events (made and missed) for a specific game.
+    
+    Args:
+        db: Database session
+        game_id: Game ID to filter by
+    
+    Returns:
+        List of shot events with player and team relationships loaded
+    """
+    shot_types = [
+        schemas.EventType.FIELD_GOAL_2PT,
+        schemas.EventType.FIELD_GOAL_3PT,
+        schemas.EventType.FREE_THROW,
+        schemas.EventType.FIELD_GOAL_2PT_MISS,
+        schemas.EventType.FIELD_GOAL_3PT_MISS,
+        schemas.EventType.FREE_THROW_MISS,
+    ]
+    
+    return db.query(models.Event).options(
+        selectinload(models.Event.player),
+        selectinload(models.Event.team)
+    ).filter(
+        models.Event.game_id == game_id,
+        models.Event.event_type.in_(shot_types)
+    ).order_by(models.Event.id).all()

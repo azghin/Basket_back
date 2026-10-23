@@ -14,13 +14,6 @@ import models
 router = APIRouter(prefix="/events", tags=["events"])
 
 
-# @router.get("/count", response_model=dict)
-# def get_events_count(db: Session = Depends(get_db)):
-#     """Get the total number of events in the database."""
-#     count = db.query(models.Event).count()
-#     return {"count": count}
-
-
 @router.get("/game/{game_id}", response_model=List[schemas.EventResponse])
 def get_events_by_game(
     game_id: int,
@@ -37,78 +30,25 @@ def get_events_by_game(
     return crud.get_events_by_game(db, game_id, skip, limit)
 
 
-# @router.get("/player/{player_id}", response_model=List[schemas.EventResponse])
-# def get_events_by_player(
-#     player_id: int,
-#     skip: int = 0,
-#     limit: int = 50,
-#     db: Session = Depends(get_db)
-# ):
-#     """Get all events for a specific player across all games."""
-#     # Verify player exists
-#     player = player_crud.get_player(db, player_id)
-#     if not player:
-#         raise HTTPException(status_code=404, detail="Player not found")
-#     limit = max(1, min(limit, 100))
-#     return crud.get_events_by_player(db, player_id, skip, limit)
-
-
-# @router.get("/team/{team_id}", response_model=List[schemas.EventResponse])
-# def get_events_by_team(
-#     team_id: int,
-#     skip: int = 0,
-#     limit: int = 50,
-#     db: Session = Depends(get_db)
-# ):
-#     """Get all events for a specific team across all games."""
-#     # Verify team exists
-#     team = team_crud.get_team(db, team_id)
-#     if not team:
-#         raise HTTPException(status_code=404, detail="Team not found")
-#     limit = max(1, min(limit, 100))
-#     return crud.get_events_by_team(db, team_id, skip, limit)
-
-
-# @router.get("/type/{event_type}", response_model=List[schemas.EventResponse])
-# def get_events_by_type(
-#     event_type: schemas.EventType,
-#     skip: int = 0,
-#     limit: int = 50,
-#     db: Session = Depends(get_db)
-# ):
-#     """Get all events of a specific type."""
-#     limit = max(1, min(limit, 100))
-#     return crud.get_events_by_type(db, event_type, skip, limit)
-
-
-# @router.get("/date-range", response_model=List[schemas.EventResponse])
-# def get_events_by_date_range(
-#     start_date: datetime = Query(..., description="Start date (ISO format)"),
-#     end_date: datetime = Query(..., description="End date (ISO format)"),
-#     skip: int = 0,
-#     limit: int = 100,
-#     db: Session = Depends(get_db)
-# ):
-#     """Get all events within a date range (based on game date)."""
-#     if start_date > end_date:
-#         raise HTTPException(
-#             status_code=status.HTTP_400_BAD_REQUEST,
-#             detail="start_date must be before end_date"
-#         )
-#     limit = max(1, min(limit, 200))
-#     return crud.get_events_by_date_range(db, start_date, end_date, skip, limit)
-
-
-# @router.get("/", response_model=List[schemas.EventResponse])
-# def get_events(
-#     skip: int = 0,
-#     limit: int = 50,
-#     db: Session = Depends(get_db)
-# ):
-#     """Get all events with pagination."""
-#     # Note: For large datasets, prefer filtering by game/player/team
-#     limit = max(1, min(limit, 100))
-#     return crud.get_events(db)[skip:skip+limit]
+@router.get("/game/{game_id}/shots", response_model=List[schemas.EventResponse])
+def get_shot_events_by_game(
+    game_id: int,
+    db: Session = Depends(get_db)
+):
+    """Get all shot events (made and missed) for a specific game.
+    
+    This returns all scoring-related events including:
+    - Made shots: FIELD_GOAL_2PT, FIELD_GOAL_3PT, FREE_THROW
+    - Missed shots: FIELD_GOAL_2PT_MISS, FIELD_GOAL_3PT_MISS, FREE_THROW_MISS
+    
+    Each event includes x, y coordinates for shot chart visualization.
+    """
+    # Verify game exists
+    game = game_crud.get_game(db, game_id)
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    return crud.get_shot_events_by_game(db, game_id)
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse)
@@ -120,21 +60,57 @@ def get_event(event_id: int, db: Session = Depends(get_db)):
     return db_event
 
 
-@router.post("/", response_model=schemas.EventResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=schemas.EventResponse, 
+status_code=status.HTTP_201_CREATED)
 def create_event(event: schemas.EventBase, db: Session = Depends(get_db)):
     """Create a new event.
     
     This will automatically update:
     - Game score (for scoring events)
     - Player stats (points, rebounds, assists, etc.)
+    - Game status (from "scheduled" to "ongoing" if applicable)
     
-    For scoring events (2PT_MADE, 3PT_MADE, FREE_THROW_MADE), 
-    `additional_info.points` is required.
+    **For shot events** (FIELD_GOAL_2PT, FIELD_GOAL_3PT, FREE_THROW and their _MISS variants):
+    - `additional_info.x` is required (court x-coordinate, number)
+    - `additional_info.y` is required (court y-coordinate, number)
+    
+    **For scoring events** (made shots only):
+    - `additional_info.points` is also required (integer)
+    
+    Example payloads:
+    
+    Made 2-point shot:
+    ```json
+    {
+        "game_id": 1,
+        "team_id": 1,
+        "player_id": 5,
+        "event_type": "FIELD_GOAL_2PT",
+        "quarter": 1,
+        "additional_info": {"x": 45.5, "y": 32.0, "points": 2}
+    }
+    ```
+    
+    Missed 3-point shot:
+    ```json
+    {
+        "game_id": 1,
+        "team_id": 1,
+        "player_id": 5,
+        "event_type": "FIELD_GOAL_3PT_MISS",
+        "quarter": 1,
+        "additional_info": {"x": 25.0, "y": 10.0}
+    }
+    ```
     """
     # Validate game exists
     game = game_crud.get_game(db, event.game_id)
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
+    
+    # Update game status from scheduled to ongoing if adding first event
+    if game.status == "Scheduled": # type: ignore
+        game_crud.update_game_status(db, event.game_id, "Ongoing")
     
     # Validate team if provided
     if event.team_id is not None:
@@ -168,6 +144,10 @@ def create_events_bulk(events: List[schemas.EventBase], db: Session = Depends(ge
     the entire batch is rolled back.
     
     This is useful for importing play-by-play data.
+    
+    **Validation rules apply to each event:**
+    - Shot events require `additional_info.x` and `additional_info.y`
+    - Scoring events also require `additional_info.points`
     """
     if not events:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No events provided")

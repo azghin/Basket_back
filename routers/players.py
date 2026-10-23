@@ -248,3 +248,6 @@ def update_player(player_id: int, player_update: schemas.PlayerUpdate, db: Sessi
     if not db_player:
         raise HTTPException(status_code=404, detail="Player not found")
     return db_player
+
+
+

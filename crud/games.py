@@ -141,3 +141,14 @@ def get_games_by_venue(db: Session, venue_id: int, skip: int = 0, limit: int = 1
         selectinload(models.Game.venue)
     ).filter(models.Game.venue_id == venue_id).offset(skip).limit(limit).all()
     return db_games
+
+def update_game_status(db: Session, game_id: int, status: str) -> models.Game | None:
+    """Update the status of a game."""
+    db_game = get_game(db, game_id)
+    if not db_game:
+        return None
+    db_game.status = status
+    db.add(db_game)
+    db.commit()
+    db.refresh(db_game)
+    return db_game

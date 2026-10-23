@@ -101,7 +101,6 @@ def convert_height(height_str: str | None) -> Optional[float]:
         return (feet * 12 + centimeters) * 2.54
     return None
 
-
 def convert_weight(weight_str: str | None) -> Optional[float]:
     """Convert weight string to float (pounds to kg)."""
     if not weight_str:
